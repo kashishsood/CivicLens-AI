@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: civiclens_db
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-civiclens}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-civiclens_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-civiclens_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-civiclens} -d ${POSTGRES_DB:-civiclens_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: civiclens_backend
+    restart: always
+    environment:
+      - DATABASE_URL=postgresql+psycopg2://${POSTGRES_USER:-civiclens}:${POSTGRES_PASSWORD:-civiclens_pass}@db:5432/${POSTGRES_DB:-civiclens_db}
+      - ENV=${ENV:-development}
+      - SECRET_KEY=${SECRET_KEY:-civiclens-super-secret-key-change-in-production-2026!}
+      - MODEL_PATH=${MODEL_PATH:-models/best.pt}
+      - UPLOAD_DIR=${UPLOAD_DIR:-uploads}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/uploads:/app/uploads
+      - ./backend/models:/app/models
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head &&
+             python -m app.seed &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: civiclens_frontend
+    restart: always
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

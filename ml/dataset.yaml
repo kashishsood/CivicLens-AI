@@ -1,0 +1,15 @@
+# CivicLens AI — YOLOv11 Multi-class Dataset Configuration
+
+path: ./data # dataset root dir
+train: images/train
+val: images/val
+test: images/test
+
+# 5 Core Infrastructure Hazard Classes
+nc: 5
+names:
+  0: pothole
+  1: road_crack
+  2: garbage
+  3: damaged_streetlight
+  4: drainage_issue
